@@ -391,8 +391,8 @@ namespace Tests\Feature {
                 'use Google_Service_Gmail;' => 'use Tests\\Feature\\IntegrationsGoogleServiceGmail as Google_Service_Gmail;',
             ],
             'MessageService.php' => [
-                'use Google_Client;' => 'use Tests\\Feature\\IntegrationsGoogleClient as Google_Client;',
-                'use Google_Service_Gmail;' => 'use Tests\\Feature\\IntegrationsGoogleServiceGmail as Google_Service_Gmail;',
+                '$clientClass = \'Google_Client\';' => '$clientClass = \\Tests\\Feature\\IntegrationsGoogleClient::class;',
+                '$gmailClass = \'Google_Service_Gmail\';' => '$gmailClass = \\Tests\\Feature\\IntegrationsGoogleServiceGmail::class;',
                 'public function __construct(protected WhatsAppBusinessService $whatsappService, protected FacebookMessengerService $facebookMessengerService)' => 'public function __construct(protected $whatsappService, protected $facebookMessengerService)',
             ],
             'ImapService.php' => [
