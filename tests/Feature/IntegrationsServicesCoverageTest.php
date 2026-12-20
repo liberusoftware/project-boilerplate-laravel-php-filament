@@ -16,6 +16,8 @@ namespace Liberu\Foundation\Integrations\Services {
         public static bool $forceFopenFalse = false;
 
         public static ?string $fakeHostIp = null;
+
+        public static bool $hideAccountingException = false;
     }
 
     if (! function_exists(__NAMESPACE__.'\\fsockopen')) {
@@ -95,6 +97,17 @@ namespace Liberu\Foundation\Integrations\Services {
             }
 
             return \gethostbyname($hostname);
+        }
+    }
+
+    if (! function_exists(__NAMESPACE__.'\\class_exists')) {
+        function class_exists(string $class, bool $autoload = true): bool
+        {
+            if (Pop3SocketMock::$hideAccountingException && $class === 'App\\Exceptions\\AccountingIntegrationException') {
+                return false;
+            }
+
+            return \class_exists($class, $autoload);
         }
     }
 
@@ -212,6 +225,24 @@ namespace Liberu\Integrations\Google\Services {
             return $context !== null
                 ? \fopen($filename, $mode, $use_include_path, $context)
                 : \fopen($filename, $mode, $use_include_path);
+        }
+    }
+}
+
+namespace Liberu\CRM\EmailProductivity\Models {
+    if (! class_exists(Email::class, false)) {
+        class Email
+        {
+            /** @var array<int, array<string, mixed>> */
+            public static array $created = [];
+
+            /** @param array<string, mixed> $attributes */
+            public static function create(array $attributes): array
+            {
+                self::$created[] = $attributes;
+
+                return $attributes;
+            }
         }
     }
 }
@@ -612,6 +643,13 @@ namespace Tests\Feature {
         expect(fn () => $service->syncInvoice($other, []))->toThrow(AccountingIntegrationException::class);
         expect(fn () => $service->syncPayment($other, []))->toThrow(AccountingIntegrationException::class);
         expect(fn () => $service->connectPlatform('invalid', []))->toThrow(AccountingIntegrationException::class);
+
+        Pop3SocketMock::$hideAccountingException = true;
+        try {
+            expect(fn () => $service->connectPlatform('invalid', []))->toThrow(\RuntimeException::class, 'Unsupported accounting platform');
+        } finally {
+            Pop3SocketMock::$hideAccountingException = false;
+        }
     });
 
     it('covers FacebookAdsService', function (): void {

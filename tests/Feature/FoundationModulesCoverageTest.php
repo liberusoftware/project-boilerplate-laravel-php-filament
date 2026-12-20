@@ -719,6 +719,33 @@ it('covers Identity Socialstream actions, models, policies, and provider', funct
     $refreshed = (new UpdateConnectedAccount())->updateRefreshToken($refreshAccount);
     expect($refreshed->fresh()->token)->toBe('renewed');
 
+    $origSocialstreamFeatures = config('socialstream.features', []);
+    try {
+        // Branch: refreshesOAuthTokens() === false
+        config(['socialstream.features' => []]);
+        expect($refreshed->fresh()->token)->toBe('renewed');
+
+        // Branch: refreshesOAuthTokens() === true && empty token
+        config(['socialstream.features' => [SocialstreamFeatures::refreshOAuthTokens()]]);
+        $emptyTokenAccount = new ConnectedAccount(['provider' => 'contract-provider', 'token' => '']);
+        expect($emptyTokenAccount->token)->toBe('');
+
+        // Branch: refreshesOAuthTokens() === true && canRefreshToken() === true
+        app()->instance('App\\Actions\\Socialstream\\UpdateConnectedAccount', new UpdateConnectedAccount());
+        $expiredAccount = ConnectedAccount::forceCreate([
+            'user_id' => $owner->id,
+            'provider' => 'contract-provider',
+            'provider_id' => 'expired-provider-id',
+            'token' => 'stale-token',
+            'refresh_token' => 'valid-refresh',
+            'expires_at' => now()->subHour(),
+        ]);
+        expect($expiredAccount->fresh()->token)->toBe('renewed');
+    } finally {
+        app()->forgetInstance('App\\Actions\\Socialstream\\UpdateConnectedAccount');
+        config(['socialstream.features' => $origSocialstreamFeatures]);
+    }
+
     $redirect = new RedirectResponse('https://provider.example.test/authorize');
     $socialUser = OAuthTwoUser::fake(['email' => null]);
     Socialite::shouldReceive('driver')->with('github')->andReturnSelf();

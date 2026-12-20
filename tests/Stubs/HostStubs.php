@@ -1186,6 +1186,10 @@ namespace App\Services\Marketing {
         }
     }
 
+    if (! class_exists('Liberu\\CRM\\MarketingResources\\Services\\PlatformConfiguration', false)) {
+        class_alias(PlatformConfiguration::class, 'Liberu\\CRM\\MarketingResources\\Services\\PlatformConfiguration');
+    }
+
     if (! class_exists(WorkspaceAccess::class)) {
         class WorkspaceAccess
         {

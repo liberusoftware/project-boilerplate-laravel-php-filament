@@ -26,6 +26,8 @@ use Liberu\Foundation\JetstreamBridge\Actions\Fortify\CreateNewUser;
 use Liberu\Foundation\JetstreamBridge\Actions\Fortify\ResetUserPassword;
 use Liberu\Foundation\JetstreamBridge\Actions\Fortify\UpdateUserPassword;
 use Liberu\Foundation\JetstreamBridge\Actions\Fortify\UpdateUserProfileInformation;
+use Liberu\Foundation\ModuleManager\ModuleManagerServiceProvider;
+use Liberu\Foundation\ModuleManager\ModuleRegistry;
 use Liberu\Foundation\Organizations\Actions\AcceptInvitation;
 use Liberu\Foundation\Organizations\Actions\InviteMember;
 use Liberu\Foundation\Organizations\Actions\TransferOwnership;
@@ -335,6 +337,20 @@ it('runs module theme and foundation operational commands', function () {
         ->and(Artisan::call('theme:clear'))->toBe(0)
         ->and(is_file($themeCache))->toBeFalse()
         ->and(Artisan::call('search:reindex', ['type' => 'missing']))->toBe(1);
+
+    $originalArgv = $_SERVER['argv'] ?? null;
+    try {
+        $_SERVER['argv'] = ['artisan', 'module:clear'];
+        $this->app->register(ModuleManagerServiceProvider::class, true);
+        expect($this->app->make(ModuleRegistry::class))
+            ->toBeInstanceOf(ModuleRegistry::class);
+    } finally {
+        if ($originalArgv === null) {
+            unset($_SERVER['argv']);
+        } else {
+            $_SERVER['argv'] = $originalArgv;
+        }
+    }
 });
 
 it('invites accepts resolves and transfers team membership', function () {

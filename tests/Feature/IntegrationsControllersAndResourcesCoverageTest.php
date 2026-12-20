@@ -3,6 +3,11 @@
 declare(strict_types=1);
 
 namespace App\Services\Sso {
+    class PlatformConfigMock
+    {
+        public static bool $hidden = false;
+    }
+
     function gzinflate(string $data, int $maxLength = 0): string|false
     {
         if ($data === 'OVERFLOW_INFLATE') {
@@ -10,6 +15,36 @@ namespace App\Services\Sso {
         }
 
         return \gzinflate($data, $maxLength);
+    }
+}
+
+namespace Liberu\Foundation\Integrations\Http\Controllers {
+    use App\Services\Sso\PlatformConfigMock;
+
+    if (! function_exists(__NAMESPACE__.'\\class_exists')) {
+        function class_exists(string $class, bool $autoload = true): bool
+        {
+            if (PlatformConfigMock::$hidden && $class === 'Liberu\\CRM\\MarketingResources\\Services\\PlatformConfiguration') {
+                return false;
+            }
+
+            return \class_exists($class, $autoload);
+        }
+    }
+}
+
+namespace Liberu\Foundation\Integrations\Services\Social {
+    use App\Services\Sso\PlatformConfigMock;
+
+    if (! function_exists(__NAMESPACE__.'\\class_exists')) {
+        function class_exists(string $class, bool $autoload = true): bool
+        {
+            if (PlatformConfigMock::$hidden && $class === 'Liberu\\CRM\\MarketingResources\\Services\\PlatformConfiguration') {
+                return false;
+            }
+
+            return \class_exists($class, $autoload);
+        }
     }
 }
 
@@ -149,6 +184,7 @@ namespace {
     use App\Models\SocialMediaPost;
     use App\Models\User;
     use App\Services\AuditLogService;
+    use App\Services\Sso\PlatformConfigMock;
     use Filament\Facades\Filament;
     use Filament\Schemas\Schema as FilamentSchema;
     use Filament\Tables\Contracts\HasTable;
@@ -843,6 +879,14 @@ namespace {
         $authRes = $controller->authenticate('youtube', $ytConfig->id);
         expect($authRes->isRedirect())->toBeTrue();
 
+        PlatformConfigMock::$hidden = true;
+        try {
+            config(['services.zernio.mode' => 'direct']);
+            expect($controller->authenticate('youtube', $ytConfig->id)->isRedirect())->toBeTrue();
+        } finally {
+            PlatformConfigMock::$hidden = false;
+        }
+
         // Authenticate for instagram, outlook, whatsapp (using forceFill for team_id!)
         $igConfig = (new OAuthConfiguration([
             'user_id' => $user->id,
@@ -1407,6 +1451,15 @@ namespace {
         ]);
         expect($directClient->request($fbOAuth, 'get', '/me'))->toBe(['id' => 'fb-me']);
         expect(fn () => $directClient->request($fbOAuth, 'get', '/me'))->toThrow(RuntimeException::class);
+
+        PlatformConfigMock::$hidden = true;
+        try {
+            config(['services.zernio.mode' => 'zernio']);
+            expect(fn () => $directClient->request($fbOAuth, 'get', '/me'))->toThrow(HttpException::class);
+        } finally {
+            PlatformConfigMock::$hidden = false;
+            config(['services.zernio.mode' => 'direct']);
+        }
 
         // ZernioClient, ZernioAdvertisingService, ZernioPublisher, ZernioTenantService
         config([
